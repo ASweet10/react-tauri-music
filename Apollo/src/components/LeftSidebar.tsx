@@ -42,7 +42,7 @@ export const LeftSidebar: React.FC = () => {
         <div className="flex items-center justify-between">
           <button 
             onClick={() => setIsSettingsOpen(true)}
-            className="font-bold text-neutral-400 text-lg uppercase tracking-wider hover:text-white transition flex items-center gap-1 cursor-pointer"
+            className="pl-1 font-bold text-neutral-400 text-lg uppercase tracking-wider hover:text-white transition flex items-center gap-1 cursor-pointer"
           >
             Library
           </button>
@@ -54,13 +54,32 @@ export const LeftSidebar: React.FC = () => {
         />
       </div>
 
+      {/* All Tracks */}
+      <button
+        onClick={() => setSelectedView({ type: 'ALL_TRACKS' })}
+        className={`flex items-center gap-3 p-2 rounded-md cursor-pointer text-white font-bold ${
+          selectedView.type === 'ALL_TRACKS'
+            ? 'bg-linear-to-b from-indigo-900/40 to-red-950/80'
+            : ''
+        }`}
+      >
+        <div className="w-12 h-12 bg-neutral-800 rounded shrink-0 flex items-center justify-center overflow-hidden border border-neutral-700">
+          <span className="text-xs text-neutral-400 font-bold">ALL</span>
+        </div>
+
+        <div className="truncate flex flex-col items-start">
+          <div className="text-sm truncate">All Songs</div>
+          <div className="text-xs text-neutral-500">{musicLibrary.length} tracks</div>
+        </div>
+      </button>
+
       {/* Dynamic Genre Item List */}
       {genreSummaries.map((genre) => {
         const isSelected = selectedView.type === 'GENRE' && selectedView.genreName === genre.name
 
         return (
           <button key={genre.name} onClick={() => setSelectedView({ type: 'GENRE', genreName: genre.name })}
-            className={`flex items-center gap-3 p-2 rounded-md cursor-pointer text-white font-bold ${ isSelected ? 'bg-blue-950/60' : ''}`}
+            className={`flex items-center gap-3 p-2 rounded-md cursor-pointer text-white font-bold ${ isSelected ? 'bg-linear-to-b from-indigo-900/40 to-red-950/80' : ''}`}
           >
             <div className="w-12 h-12 bg-neutral-800 rounded shrink-0 flex items-center justify-center overflow-hidden border border-neutral-700">
               {genre.coverArtUrl ? (<img src={convertFileSrc(genre.coverArtUrl)} alt={genre.name} className="w-full h-full object-cover" />) 

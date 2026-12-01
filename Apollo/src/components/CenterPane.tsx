@@ -7,14 +7,9 @@ import { GoHeart, GoHeartFill } from "react-icons/go"
 import cat from '../cat.webp'
 
 export const CenterPane: React.FC = () => {
-
-  const currentTrack = usePlayerStore((state) => state.currentTrack)
-  const queue = usePlayerStore((state) => state.playbackQueue)
-  const selectedView = usePlayerStore((state) => state.selectedView) 
-  //const setQueue = usePlayerStore((state) => state.setPlaybackQueue)
-  const togglePlay = usePlayerStore((state) => state.togglePlay)
-  const isPlaying = usePlayerStore((state) => state.isPlaying)
-  const setCurrentTrack = usePlayerStore((state) => state.setCurrentTrack)
+  const musicLibrary = usePlayerStore((state) => state.musicLibrary)
+  const selectedView = usePlayerStore((state) => state.selectedView)
+  const playTrackFromContext = usePlayerStore((state) => state.playTrackFromContext)
 
   const likedIds = useLibraryStore((state) => state.likedIds)
   const toggleLike = useLibraryStore((state) => state.toggleLike)
@@ -22,10 +17,10 @@ export const CenterPane: React.FC = () => {
   // Filter tracks based on current selectedView
   const filteredTracks = useMemo(() => {
     if (selectedView.type === 'GENRE') {
-      return queue.filter((t) => (t.genre?.trim() || 'Unknown Genre') === selectedView.genreName)
+      return musicLibrary.filter((t) => (t.genre?.trim() || 'Unknown Genre') === selectedView.genreName)
     }
-    return queue
-  }, [queue, selectedView])
+    return musicLibrary
+  }, [musicLibrary, selectedView])
 
   // Aggregate stats (Track count, Duration, File size)
   const stats = useMemo(() => {
@@ -37,8 +32,7 @@ export const CenterPane: React.FC = () => {
     }
   }, [filteredTracks])
 
-  const viewTitle =
-    selectedView.type === 'GENRE' ? selectedView.genreName : 'All Tracks'
+  const viewTitle = selectedView.type === 'GENRE' ? selectedView.genreName : 'All Tracks'
   const representativeArt = (filteredTracks.find((t) => t.cover_path)?.cover_path)
 
   return (
@@ -84,24 +78,24 @@ export const CenterPane: React.FC = () => {
             {filteredTracks.map((track, idx) => {
               const rowIsLiked = Boolean(likedIds[track.id])
               return (
-              <tr key={track.id} onDoubleClick={() => { setCurrentTrack(track); !isPlaying && togglePlay(); }}
-                className="hover:bg-neutral-800/60 cursor-pointer rounded transition"
-              >
-                {/* <td className="p-2 text-neutral-500">{idx + 1}</td> */}
-                <td className="h-10 w-10 object-contain">
-                  <img src={track.cover_path ? convertFileSrc(track.cover_path) : cat} alt={viewTitle} className="w-full h-full object-cover" />
-                </td>
-                <td className="p-2 text-[13px]  text-white font-medium">{track.title}</td>
-                <td className="p-2 text-[13px] ">{track.artist}</td>
-                <td className="p-2 text-[13px] ">{track.album}</td>
-                <td className="p-2 text-[13px]  text-center">{ Math.floor(track.duration / 60)}:{String(track.duration % 60).padStart(2, '0')}</td>
-                <td className="p-2 text-[13px]  w-12">
-                  {            
-                    rowIsLiked ? <GoHeartFill size={20} className='text-red-700 cursor-pointer' onClick={(e) => { e.stopPropagation(); toggleLike(track.id)}} /> 
-                    : <GoHeart size={20} className='text-gray-400 cursor-pointer' onClick={(e) => { e.stopPropagation(); toggleLike(track.id)}} />
-                  }
-                </td>
-              </tr>
+                <tr key={track.id} onDoubleClick={() => playTrackFromContext(track, filteredTracks) }
+                  className="hover:bg-neutral-800/60 cursor-pointer rounded transition"
+                >
+                  {/* <td className="p-2 text-neutral-500">{idx + 1}</td> */}
+                  <td className="h-10 w-10 object-contain">
+                    <img src={track.cover_path ? convertFileSrc(track.cover_path) : cat} alt={viewTitle} className="w-full h-full object-cover" />
+                  </td>
+                  <td className="p-2 text-[13px]  text-white font-medium">{track.title}</td>
+                  <td className="p-2 text-[13px] ">{track.artist}</td>
+                  <td className="p-2 text-[13px] ">{track.album}</td>
+                  <td className="p-2 text-[13px]  text-center">{ Math.floor(track.duration / 60)}:{String(track.duration % 60).padStart(2, '0')}</td>
+                  <td className="p-2 text-[13px]  w-12">
+                    {            
+                      rowIsLiked ? <GoHeartFill size={20} className='text-red-700 cursor-pointer' onClick={(e) => { e.stopPropagation(); toggleLike(track.id)}} /> 
+                      : <GoHeart size={20} className='text-gray-400 cursor-pointer' onClick={(e) => { e.stopPropagation(); toggleLike(track.id)}} />
+                    }
+                  </td>
+                </tr>
             )})}
           </tbody>
         </table>

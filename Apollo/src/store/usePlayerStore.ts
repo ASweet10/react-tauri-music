@@ -42,10 +42,12 @@ export type RepeatMode = 'off' | 'all' | 'one'
 interface PlayerState {
     // Data State
     musicLibrary: Track[] // All tracks scanned from SQLite
+    activeContextTracks: Track[] // Selected context; Tracks in center pane
     playbackQueue: Track[] // Temporary playlist / queue
     queueIndex: number
     currentTrack: Track | null
     selectedView: MainView
+    seekTarget: { time: number; seq: number } | null,
 
     // Playback State
     isPlaying: boolean
@@ -57,10 +59,13 @@ interface PlayerState {
 
     // Actions
     setMusicLibrary: (tracks: Track[]) => void
+    setActiveContextTracks: (tracks: Track[]) => void
+    playTrackFromContext: (track: Track, contextTracks: Track[]) => void
     setPlaybackQueue: (tracks: Track[], initialIndex?: number) => void
     addToPlaybackQueue: (track: Track) => void // "Queue Last"
     setSelectedView: (view: MainView) => void
     setCurrentTrack: (track: Track) => void
+    requestSeek: (time: number) => void
 
     togglePlay: () => void
     setVolume: (volume: number) => void
@@ -75,10 +80,12 @@ interface PlayerState {
 export const usePlayerStore = create<PlayerState>((set, get) => ({
     // Initial state
     musicLibrary: [],
+    activeContextTracks: [],
     playbackQueue: [],
     queueIndex: -1,
     currentTrack: null,
-    selectedView: { type: 'GENRE' } as MainView,
+    selectedView: { type: 'ALL_TRACKS'},
+    seekTarget: null,
 
     isPlaying: false,
     isShuffle: false,
@@ -90,80 +97,118 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
     // Actions
     setMusicLibrary: (tracks: Track[]) => set({ musicLibrary: tracks }),
-    setPlaybackQueue: (tracks: Track[], initialIndex = 0) => 
+    setActiveContextTracks: (tracks: Track[]) => set({ activeContextTracks: tracks }),
+    playTrackFromContext: (track, contextTracks) =>
         set({
-            playbackQueue: tracks,
-            queueIndex: initialIndex,
-            currentTrack: tracks[initialIndex] || null,
-            currentTime: 0
+            activeContextTracks: contextTracks,
+            currentTrack: track,
+            currentTime: 0,
+            isPlaying: true,
         }),
-    addToPlaybackQueue: (track: Track) => 
-        set((state) => ({
-            playbackQueue: [...state.playbackQueue, track],
-            currentTrack: state.currentTrack || track, // Play immediately if queue empty
-        })),
+    setPlaybackQueue: (tracks: Track[]) => set({ playbackQueue: tracks }),
+    addToPlaybackQueue: (track: Track) => set((state) => ({ playbackQueue: [...state.playbackQueue, track], })),
     setCurrentTrack: (track: Track) => set({ currentTrack: track, currentTime: 0 }),
+    requestSeek: (time: number) =>
+        set((state) => ({
+            currentTime: time,
+            seekTarget: { time, seq: (state.seekTarget?.seq ?? 0) + 1 },
+        })),
     togglePlay: () => set((state) => ({ isPlaying: !state.isPlaying })),
     setVolume: (volume: number) => set({ volume, isMuted: volume === 0 }),
     toggleMute: () => set((state) => ({ isMuted: !state.isMuted })),
     setCurrentTime: (time: number) => set({ currentTime: time }),
-    setQueue: (tracks: Track[], initialIndex = 0) =>
-        set({
-            playbackQueue: tracks,
-            queueIndex: initialIndex,
-            currentTrack: tracks[initialIndex] || null,
-            currentTime: 0,
-        }),
     nextTrack: () => {
-        const { playbackQueue, queueIndex, isShuffle, repeatMode } = get()
-        // No other tracks in queue
-        if (playbackQueue.length === 0) {
+        const { activeContextTracks, playbackQueue, currentTrack, isShuffle, repeatMode, seekTarget } = get()
+
+        // Repeat One restarts current song
+        if (repeatMode == 'one' && currentTrack) {
+            set({ 
+                currentTime: 0,
+                isPlaying: true,
+                seekTarget: { time: 0, seq: (seekTarget?.seq ?? 0) + 1 },
+            })
             return
         }
-        // Restart current song
-        if (repeatMode == 'one') {
-            set({ currentTime: 0})
-            return;
+        
+        // Manual playbackQueue takes priority
+        if (playbackQueue.length > 0) {
+            const [ nextQueued, ...remainingQueue ] = playbackQueue
+            set({
+                playbackQueue: remainingQueue,
+                currentTrack: nextQueued,
+                currentTime: 0,
+                isPlaying: true,
+            })
+            return
+        }
+        
+        // Otherwise, advance through activeContextTracks
+        if (activeContextTracks.length === 0) {
+            set({ isPlaying: false })
+            return
         }
 
-        let nextIndex = queueIndex + 1
+        const currentIndex = currentTrack ? activeContextTracks.findIndex((t) => t.id === currentTrack.id) : -1
+
         if (isShuffle) {
-            // Get random track
-            nextIndex = Math.floor(Math.random() * playbackQueue.length)
-        } else if (nextIndex >= playbackQueue.length) {
-            // Last index & repeat all on => 0. Else => current index
-            nextIndex = repeatMode === 'all' ? 0 : queueIndex
+            // Shuffle 1
+            if (activeContextTracks.length === 1) {
+                set({ currentTime: 0, isPlaying: true})
+                return
+            }
+            // Shuffle
+            let randomIndex = currentIndex
+            while (randomIndex === currentIndex) {
+                randomIndex = Math.floor(Math.random() * activeContextTracks.length)
+            }
+            set ({ currentTrack: activeContextTracks[randomIndex], currentTime: 0, isPlaying: true })
+            return
         }
-
-        set({
-            queueIndex: nextIndex,
-            currentTrack: playbackQueue[nextIndex] || null,
-            currentTime: 0,
-            isPlaying: true
-        })
+        
+        const nextIndex = currentIndex + 1
+        if(nextIndex < activeContextTracks.length) {
+            set({ currentTrack: activeContextTracks[nextIndex], currentTime: 0, isPlaying: true })
+        } else if (repeatMode === 'all') {
+            set({ currentTrack: activeContextTracks[0], currentTime: 0, isPlaying: true })
+        }
     },
     previousTrack: () => {
-        const { playbackQueue, queueIndex, currentTime } = get()
-        // Less than 3 seconds in => Restart
-        if (currentTime > 3) {
-            set({ currentTime: 0 })
+        const { activeContextTracks, currentTrack, currentTime, repeatMode, seekTarget } = get()
+        // Repeat One: restart current track
+        if (repeatMode === 'one' && currentTrack) {
+            set({ 
+                currentTime: 0, 
+                isPlaying: true,
+                seekTarget: { time: 0, seq: (seekTarget?.seq ?? 0) + 1 },
+            })
             return
         }
 
-        const prevIndex = queueIndex > 0 ? queueIndex - 1 : 0
-        set({
-            queueIndex: prevIndex,
-            currentTrack: playbackQueue[prevIndex] || null,
-            currentTime: 0,
-        })
+        // Less than 3 seconds in => Restart
+        if (currentTime > 3) {
+            set({ 
+                currentTime: 0, 
+                isPlaying: true,
+                seekTarget: { time: 0, seq: (seekTarget?.seq ?? 0) + 1 },
+            })
+            return
+        }
+
+        if (activeContextTracks.length === 0) {
+            return
+        }
+        const rawIndex = currentTrack ? activeContextTracks.findIndex((t) => t.id === currentTrack.id) : -1;
+        const currentIndex = rawIndex >= 0 ? rawIndex : 0;
+        const prevIndex = currentIndex > 0 ? currentIndex - 1 : repeatMode === 'all' ? activeContextTracks.length - 1 : 0
+
+        set({ currentTrack: activeContextTracks[prevIndex], currentTime: 0, isPlaying: true })
     },
     toggleShuffle: () => set((state) => ({ isShuffle: !state.isShuffle })),
     cycleRepeatMode: () =>
         set((state) => {
             const modes: RepeatMode[] = ['off', 'all', 'one']
             const currentIndex = modes.indexOf(state.repeatMode)
-            const nextMode = modes[(currentIndex + 1) % modes.length]
-            return { repeatMode: nextMode }
+            return { repeatMode: modes[(currentIndex + 1) % modes.length] }
         }),
     setSelectedView: (view: MainView) => set({ selectedView: view }),
 }))

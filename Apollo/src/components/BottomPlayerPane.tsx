@@ -6,6 +6,7 @@ import { useLibraryStore } from '../store/useLibraryStore'
 import { useAudioPlayer } from '../hooks/useAudioPlayer'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { PlaybackBar } from './PlaybackBar'
+import cat from '../cat.webp'
 
 export const BottomPlayerPane: React.FC = () => {
     const audioPlayer = useAudioPlayer()
@@ -29,7 +30,10 @@ export const BottomPlayerPane: React.FC = () => {
     <footer className="h-20 bg-black border-t border-neutral-800 flex items-center justify-between">
         {/* Track Info */}
         <div className="flex gap-2 w-1/4 bg-black h-full items-center">
-            <img src={currentTrack?.cover_path ? convertFileSrc(currentTrack?.cover_path) : ''} alt="" className='object-contain w-20 p-1'/>
+            { currentTrack?.cover_path 
+            ? ( <img src={convertFileSrc(currentTrack?.cover_path)} alt="" className='object-contain w-20 p-1'/> )
+            : ( <img src={cat} alt="" className='object-contain w-12 p-1'/> )
+            }
             <div className='flex flex-col items-start justify-center'>
                 <h1 className='font-bold'>{currentTrack?.title || ''}</h1>
                 <h2 className='text-xs text-gray-400'>{currentTrack?.artist || ''}</h2>
@@ -81,13 +85,10 @@ export const BottomPlayerPane: React.FC = () => {
         </div>
         
         <div className='flex items-center justify-evenly w-1/4 bg-black h-full'>
+            <VolumeSlider />
             <div className='flex gap-3'>
                 <AudioLines size={18} className='cursor-pointer hover:text-primary' />
-
-                
-
             </div>
-            <VolumeSlider />
         </div>
     </footer>
   )

@@ -28,7 +28,7 @@ describe('Player Store Logic', () => {
   beforeEach(() => {
     // Reset store to a clean baseline before each test
     usePlayerStore.setState({
-      musicLibrary: mockTracks,
+      activeContextTracks: mockTracks,
       playbackQueue: mockTracks,
       queueIndex: 0,
       currentTrack: mockTracks[0],

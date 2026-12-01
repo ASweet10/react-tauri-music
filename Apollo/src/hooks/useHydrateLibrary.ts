@@ -4,7 +4,6 @@ import { usePlayerStore } from '../store/usePlayerStore'
 
 export function useHydrateLibrary() {
   const [isLoading, setIsLoading] = useState(true)
-  const setQueue = usePlayerStore((state) => state.setPlaybackQueue)
   const setMusicLibrary = usePlayerStore((state) => state.setMusicLibrary)
 
   useEffect(() => {
@@ -12,8 +11,6 @@ export function useHydrateLibrary() {
       try {
         const tracks = await fetchAllTracks()
         if (tracks.length > 0) {
-          // Populates initial queue without starting playback
-          setQueue(tracks, 0)
           setMusicLibrary(tracks)
         }
       } catch (err) {
@@ -24,7 +21,7 @@ export function useHydrateLibrary() {
     }
 
     loadStoredLibrary()
-  }, [setQueue, setMusicLibrary])
+  }, [setMusicLibrary])
 
   return { isLoading }
 }

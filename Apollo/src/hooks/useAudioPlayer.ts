@@ -17,6 +17,8 @@ export function useAudioPlayer() {
     const currentTime = usePlayerStore((state) => state.currentTime)
     const setCurrentTime = usePlayerStore((state) => state.setCurrentTime)
     const nextTrack = usePlayerStore((state) => state.nextTrack)
+    const seekTarget = usePlayerStore((state) => state.seekTarget)
+    const requestSeek = usePlayerStore((state) => state.requestSeek)
 
     // Keep latest currentTrack accessible inside event listeners without recreating <audio>
     const currentTrackRef = useRef(currentTrack)
@@ -129,9 +131,21 @@ export function useAudioPlayer() {
 
             audio.currentTime = clampedTime
             setCurrentTime(clampedTime)
+            requestSeek(clampedTime)
         },
         [duration, setCurrentTime]
     )
+
+    useEffect(() => {
+        const audio = audioRef.current
+        if (!audio || !seekTarget) {
+            return
+        }
+
+        if (audio.readyState >= 1) {
+            audio.currentTime = seekTarget.time
+        }
+    }, [seekTarget])
 
     return { audioRef, duration, seek }
 }
