@@ -10,15 +10,6 @@ use lofty::tag::Accessor;
 use lofty::file::AudioFile;
 use lofty::picture::PictureType;
 
-
-pub fn clean_track_title(raw_title: &str) -> String {
-  raw_title.trim().to_string()
-}
-
-pub fn clean_title_command(title: &str) -> String {
-  clean_track_title(title)
-}
-
 #[derive(Serialize, Deserialize)]
 pub struct Track {
     pub id: String,
@@ -30,6 +21,14 @@ pub struct Track {
     pub duration: Option<i64>,
     pub file_size: Option<i64>,
     pub cover_path: Option<String>,
+}
+
+pub fn clean_track_title(raw_title: &str) -> String {
+  raw_title.trim().to_string()
+}
+
+pub fn clean_title_command(title: &str) -> String {
+  clean_track_title(title)
 }
 
 #[tauri::command]
@@ -60,6 +59,40 @@ pub async fn fetch_all_tracks(app_handle: tauri::AppHandle) -> Result<Vec<Track>
 
     Ok(tracks)
 }
+
+#[tauri::command]
+pub async fn delete_track(
+    app_handle: tauri::AppHandle,
+    track_id: String,
+    file_path: String,
+    delete_file: bool,
+) -> Result<(), String> {
+     // Remove file locally if delete_file true
+    if delete_file {
+        let path = std::path::Path::new(&file_path);
+        if path.exists() {
+            std::fs::remove_file(path)
+                .map_err(|e| format!("Failed to delete file from disk: {}", e))?;
+        }
+    }
+
+    let app_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+    let db_path = app_dir.join("app.db");
+    let conn = rusqlite::Connection::open(db_path).map_err(|e| e.to_string())?;
+
+    // Always remove track from tracks
+    conn.execute("DELETE FROM tracks WHERE id = ?1", rusqlite::params![track_id])
+        .map_err(|e| e.to_string())?;
+
+    // Clean up stats row if table exists
+    let _ = conn.execute(
+        "DELETE FROM track_stats WHERE track_id = ?1",
+        rusqlite::params![track_id],
+    );
+
+    Ok(())
+}
+
 
 #[tauri::command]
 pub async fn get_directories(app_handle: tauri::AppHandle) -> Result<Vec<String>, String> {

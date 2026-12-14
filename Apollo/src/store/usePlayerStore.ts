@@ -5,6 +5,8 @@ export type MainView =
     | { type: 'GENRE'; genreName: string }
     | { type: 'ALBUM'; albumName: string }
     | { type: 'ARTIST'; artistName: string }
+    | { type: 'PLAYLIST'; playlistId: string }
+    | { type: 'CUSTOM_TAG'; tagKey: string; tagValue: string }
 
 
 /* Sorting Type - Left Sidebar */
@@ -61,6 +63,7 @@ interface PlayerState {
     setMusicLibrary: (tracks: Track[]) => void
     setActiveContextTracks: (tracks: Track[]) => void
     playTrackFromContext: (track: Track, contextTracks: Track[]) => void
+    removeTrackFromState: (trackId: string) => void
     setPlaybackQueue: (tracks: Track[], initialIndex?: number) => void
     addToPlaybackQueue: (track: Track) => void // "Queue Last"
     setSelectedView: (view: MainView) => void
@@ -105,6 +108,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
             currentTime: 0,
             isPlaying: true,
         }),
+    removeTrackFromState: (trackId: string) =>
+        set((state) => ({
+            musicLibrary: state.musicLibrary.filter((t) => t.id !== trackId),
+            activeContextTracks: state.activeContextTracks.filter((t) => t.id !== trackId),
+            playbackQueue: state.playbackQueue.filter((t) => t.id !== trackId),
+            // Current track null & isPlaying false: Avoid resource lock when remove_file runs
+            currentTrack: state.currentTrack?.id === trackId ? null : state.currentTrack,
+            isPlaying: state.currentTrack?.id === trackId ? false : state.isPlaying,
+        })),
     setPlaybackQueue: (tracks: Track[]) => set({ playbackQueue: tracks }),
     addToPlaybackQueue: (track: Track) => set((state) => ({ playbackQueue: [...state.playbackQueue, track], })),
     setCurrentTrack: (track: Track) => set({ currentTrack: track, currentTime: 0 }),

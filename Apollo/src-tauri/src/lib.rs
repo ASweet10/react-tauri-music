@@ -8,6 +8,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::tracks::scan_directory,
             commands::tracks::fetch_all_tracks,
+            commands::tracks::delete_track,
             commands::tracks::get_directories,
             commands::tracks::add_directory,
             commands::tracks::delete_directory,

@@ -1,23 +1,44 @@
-import React, { useMemo } from 'react'
-import { usePlayerStore } from '../store/usePlayerStore'
+import React, { useMemo, useState } from 'react'
+import { usePlayerStore, type Track } from '../store/usePlayerStore'
 import { formatTotalDuration } from '../utils/formatters'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { useLibraryStore } from '../store/useLibraryStore'
 import { GoHeart, GoHeartFill } from "react-icons/go"
+import { ContextMenu } from './ContextMenu'
+import { DeleteTrackModal } from './DeleteTrackModal'
+import { InfoModal } from './InfoModal'
 import cat from '../cat.webp'
+
+interface ContextMenuState {
+ track: Track
+ x: number
+ y: number 
+}
 
 export const CenterPane: React.FC = () => {
   const musicLibrary = usePlayerStore((state) => state.musicLibrary)
   const selectedView = usePlayerStore((state) => state.selectedView)
   const playTrackFromContext = usePlayerStore((state) => state.playTrackFromContext)
+  const addToPlaybackQueue = usePlayerStore((state) => state.addToPlaybackQueue)
 
   const likedIds = useLibraryStore((state) => state.likedIds)
   const toggleLike = useLibraryStore((state) => state.toggleLike)
 
+  const [ contextMenu, setContextMenu ] = useState<ContextMenuState | null>(null) // context menu when right-clicking track
+  const [ infoTrack, setInfoTrack ] = useState<Track | null>(null)
+  const [ deleteTrackTarget, setDeleteTrackTarget ] = useState<Track | null>(null)
+
   // Filter tracks based on current selectedView
   const filteredTracks = useMemo(() => {
-    if (selectedView.type === 'GENRE') {
-      return musicLibrary.filter((t) => (t.genre?.trim() || 'Unknown Genre') === selectedView.genreName)
+    switch(selectedView.type) {
+      case 'GENRE':
+        return musicLibrary.filter((t) => (t.genre?.trim() || 'Unknown Genre') === selectedView.genreName)
+      case 'ARTIST':
+        return musicLibrary.filter((t) => (t.artist?.trim() || 'Unknown Artist') === selectedView.artistName)
+      case 'ALBUM':
+        return musicLibrary.filter((t) => (t.album?.trim() || 'Unknown Album') === selectedView.albumName)
+      case 'ALL_TRACKS':
+        return musicLibrary
     }
     return musicLibrary
   }, [musicLibrary, selectedView])
@@ -32,7 +53,14 @@ export const CenterPane: React.FC = () => {
     }
   }, [filteredTracks])
 
-  const viewTitle = selectedView.type === 'GENRE' ? selectedView.genreName : 'All Tracks'
+  const viewTitle =
+    selectedView.type === 'GENRE'
+      ? selectedView.genreName
+      : selectedView.type === 'ARTIST'
+        ? selectedView.artistName
+        : selectedView.type === 'ALBUM'
+          ? selectedView.albumName
+          : 'All Tracks'
   const representativeArt = (filteredTracks.find((t) => t.cover_path)?.cover_path)
 
   return (
@@ -80,6 +108,11 @@ export const CenterPane: React.FC = () => {
               return (
                 <tr key={track.id} onDoubleClick={() => playTrackFromContext(track, filteredTracks) }
                   className="hover:bg-neutral-800/60 cursor-pointer rounded transition"
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setContextMenu({ track, x: e.clientX, y: e.clientY })
+                  }}
                 >
                   {/* <td className="p-2 text-neutral-500">{idx + 1}</td> */}
                   <td className="h-10 w-10 object-contain">
@@ -100,6 +133,27 @@ export const CenterPane: React.FC = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Context Menu - Right click track */}
+      <ContextMenu 
+        track={contextMenu?.track ?? null}
+        x={contextMenu?.x ?? 0}
+        y={contextMenu?.y ?? 0}
+        onClose={() => setContextMenu(null)}
+        onPlayNow={(t) => playTrackFromContext(t, filteredTracks)}
+        onAddToQueue={(t) => addToPlaybackQueue(t)}
+        onEditTrackInfo={(t) => setInfoTrack(t)}
+        onRequestDelete={(t) => setDeleteTrackTarget(t)}
+
+
+        onAddToPlaylist={(t) => {
+          // Later: open playlist selector for `t`
+          console.log('Add to playlist:', t.title)
+        }}
+
+      />
+      <InfoModal track={infoTrack} onClose={() => setInfoTrack(null)} />
+      <DeleteTrackModal track={deleteTrackTarget} onClose={() => setDeleteTrackTarget(null)}/>
     </main>
   )
 }
